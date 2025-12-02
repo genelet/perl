@@ -291,7 +291,7 @@ sub _get_id_val {
   my $id = $self->{CURRENT_KEY};
 
   if (ref($id) eq 'ARRAY') {
-    my $val;
+    my $val = [];
     foreach my $item (@$id) {
       if (defined($self->{ARGS}->{$item})) {
         push @$val, $self->{ARGS}->{$item};
@@ -408,7 +408,7 @@ sub insupd {
 
   if ($s_hash eq 'insert' and $self->{CURRENT_ID_AUTO}) {
     $field_values->{$self->{CURRENT_ID_AUTO}} = $self->last_insertid();
-    $self->{ARGS}->{$self->{CURRENT_ID_AUTO}} ||= $field_values->{$self->{CURRENT_ID_AUTO}}
+    $self->{ARGS}->{$self->{CURRENT_ID_AUTO}} ||= $field_values->{$self->{CURRENT_ID_AUTO}};
   }
 
   $self->{LISTS} = [$field_values];
@@ -548,16 +548,29 @@ sub get_order_string {
       $column = ($t0->{alias} || $t0->{name}) .".". $column if ($t0 && $column !~ /\./);
     }
   }
+
+  # Security: validate column name - only allow alphanumeric, dots, underscores, commas, spaces
+  return "" if ($column =~ /[^a-zA-Z0-9_.,\s]/);
+  # Security: reject SQL injection patterns
+  return "" if ($column =~ /\b(UNION|SELECT|DROP|DELETE|INSERT|UPDATE|TRUNCATE|ALTER|CREATE|EXEC|EXECUTE|--|\/\*|\*\/|;)\b/i);
+
   my $order = "ORDER BY $column";
   $order .= " DESC" if $ARGS->{$self->{SORTREVERSE}};
 
   my $rowcount = $self->{ROWCOUNT};
   if ($ARGS->{$rowcount}) {
+    # Security: ensure rowcount and pageno are positive integers with reasonable limits
+    return "" unless ($ARGS->{$rowcount} =~ /^\d+$/ && $ARGS->{$rowcount} > 0);
+    return "" if ($ARGS->{$rowcount} > 10000); # Prevent DoS via large result sets
     $ARGS->{$self->{PAGENO}} ||= 1;
-    $order .= " LIMIT " . $ARGS->{$rowcount} . " OFFSET " . ($ARGS->{$self->{PAGENO}}-1) * $ARGS->{$rowcount};
+    return "" unless ($ARGS->{$self->{PAGENO}} =~ /^\d+$/ && $ARGS->{$self->{PAGENO}} > 0);
+    return "" if ($ARGS->{$self->{PAGENO}} > 1000000); # Prevent integer overflow
+    my $limit = int($ARGS->{$rowcount});
+    my $offset = (int($ARGS->{$self->{PAGENO}}) - 1) * $limit;
+    $order .= " LIMIT $limit OFFSET $offset";
   }
 
-  return ($order=~/[;"']/) ? "" : $order;
+  return $order;
 }
 
 sub properValue {

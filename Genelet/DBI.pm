@@ -110,14 +110,7 @@ sub select_sql_label {
   my $sth = $self->{DBH}->prepare($sql);
   my $err = $self->execute_sth($sth, @_);
   return $sql_err->($sql, $err) if $err;
- 
-#  if ($types) {
-#    my $n = scalar @$types;
-#    for my $i (1..$n) {
-#      $sth->bind_col($i, undef, {TYPE=>SQL_NUMERIC}) if $type->[$i-1];
-#    }
-#  }
- 
+
   if (ref($lists) eq 'HASH') {
     if ($select_labels) {
       my %row;
@@ -135,16 +128,7 @@ sub select_sql_label {
       push @$lists, {%row};
     }
   } else {
-    while (my $hash = $sth->fetchrow_hashref()) { 
-#my $n;
-#while (my ($k, $v) = each %$hash) {
-#  if (looks_like_number($v)) {
-#    $n->{$k} = $v+0;
-#  } else {
-#    $n->{$k} = $v;
-#  }
-#}
-#      push @$lists, $n;
+    while (my $hash = $sth->fetchrow_hashref()) {
       push @$lists, $hash;
     }
   }

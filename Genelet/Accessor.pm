@@ -2,7 +2,7 @@ package Genelet::Accessor;
 
 use strict;
 use warnings;
-use NEXT;
+use mro 'c3';
 
 my %init_by_class;
 
@@ -14,7 +14,7 @@ sub setup_accessors {
   } else {
     $init_by_class{$class} = \%init;
   }
-    
+
   # Setup standard accessors.
   for my $attr (keys %init) {
     # We intend to mess with the symbol table.
@@ -56,10 +56,16 @@ sub setup_accessors {
 sub new {
   my ($class, %args) = @_;
   my $self = bless {}, $class;
-  # Going every first means child classes gets to populate fist.
-  $self->EVERY::__INIT__(%args);
-  # Reverse the order so that child classes get to override last.
-  $self->EVERY::LAST::_new(%args);
+  # Call __INIT__ for each class in the hierarchy (child first via c3)
+  for my $parent (@{mro::get_linear_isa($class)}) {
+    my $init_method = $parent->can('__INIT__');
+    $init_method->($self, %args) if $init_method;
+  }
+  # Call _new for each class in reverse order (parent first)
+  for my $parent (reverse @{mro::get_linear_isa($class)}) {
+    my $new_method = $parent->can('_new');
+    $new_method->($self, %args) if $new_method;
+  }
   return $self;
 }
 

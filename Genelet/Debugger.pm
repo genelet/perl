@@ -257,13 +257,12 @@ sub color {
         push(@customs, $path) unless (grep {$_ eq $path} @lib::ORIG_INC);
       }
       $cmd = "export PERLLIB=".join(':', @customs)."; ".$cmd if (@customs);
-      local *M;
-      open(M, "$cmd |") || die $!;
+      open(my $fh, '-|', $cmd) || die $!;
       $str0 .= "\n";
-      while (<M>) {
+      while (<$fh>) {
         $str0 .= $_;
       }
-      close(M); 
+      close($fh); 
     } else {
       $str0 = $module." not found in:\n".join("\n", @INC);
     }

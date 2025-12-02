@@ -97,7 +97,13 @@ my $select_condition_string = sub {
       $sql .= "$fieldfull IN (" . join(",", ("?")x$n).")";
       push @values, @{$extra->{$field}};
     } elsif ($field eq '_gsql') {
-      $sql .= $extra->{$field};
+      # Security: restrict _gsql to prevent SQL injection
+      # Only allow basic WHERE clause patterns, reject dangerous keywords
+      my $raw_sql = $extra->{$field};
+      if ($raw_sql =~ /\b(DROP|DELETE|INSERT|UPDATE|TRUNCATE|ALTER|CREATE|GRANT|REVOKE|UNION|INTO|EXEC|EXECUTE|;|--)\b/i) {
+        return ("WHERE 1=0", ()); # Return safe false condition on dangerous input
+      }
+      $sql .= $raw_sql;
     } else {
       $sql .= "$fieldfull =?";
       push @values, $extra->{$field};

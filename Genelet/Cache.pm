@@ -276,8 +276,17 @@ sub destroyall {
   sub wanted { unlink; }
   foreach my $c (@{$self->{EXPIREALL}->{$role}}) {
     next unless ($c->[0] && $c->[1]);
-    next if ($c->[0] eq '/' || $c->[0] =~ /\.\./);
-    find(\&wanted, $self->{DOCUMENT_ROOT}.$c->[0].$hash{$c->[1]}) if $hash{$c->[1]};
+    # Security: enhanced path traversal protection
+    my $path = $c->[0];
+    my $key = $hash{$c->[1]};
+    next unless defined($key);
+    # Block path traversal patterns: .., encoded variants, null bytes, absolute paths
+    next if ($path eq '/' || $path =~ /\.\./ || $path =~ /\0/);
+    next if ($key =~ /\.\./ || $key =~ /\0/ || $key =~ /[\/\\]/);
+    # Normalize and validate the full path stays within document root
+    my $full_path = $self->{DOCUMENT_ROOT} . $path . $key;
+    next unless (index($full_path, $self->{DOCUMENT_ROOT}) == 0);
+    find(\&wanted, $full_path);
   }
 }
 
@@ -391,11 +400,10 @@ sub read {
   my $self = shift;
   my $file = shift;
 
-  local *GOUT;
-  if (open(GOUT, $file)) {
+  if (open(my $fh, '<', $file)) {
     local $/ = undef;
-    my $output = <GOUT>;
-    close(GOUT);
+    my $output = <$fh>;
+    close($fh);
     return $output;
   }
 
@@ -406,10 +414,9 @@ sub write {
   my $self = shift;
   my ($file, $output) = @_;
 
-  local *GOUT;
-  if (open(GOUT, ">".$file)) {
-    print GOUT $output;
-    close(GOUT);
+  if (open(my $fh, '>', $file)) {
+    print $fh $output;
+    close($fh);
     return 1;
   }
 

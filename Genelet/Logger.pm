@@ -84,9 +84,8 @@ sub screen {
   my $in = 0;
   my $follow = 0;
 
-  local *D;
-  open(D, $self->{FILENAME}) || return;
-  while (my $line = <D>) {
+  open(my $fh, '<:encoding(UTF-8)', $self->{FILENAME}) || return;
+  while (my $line = <$fh>) {
     if ($line =~ /^\[warn $$\]GENELET LOGGER {New Screen}(.*)/) {
       $str = $1."\n";
       $in = 1;
@@ -98,7 +97,7 @@ sub screen {
       $follow = 0;
     }
   }
-  close(D);
+  close($fh);
 
   return $str;
 }
@@ -136,12 +135,11 @@ sub metrix {
   my $follow = 0;
   my $pid;
 
-  local *D;
-  open(D, $self->{FILENAME}) || return;
-  while (my $line = <D>) {
+  open(my $fh, '<:encoding(UTF-8)', $self->{FILENAME}) || return;
+  while (my $line = <$fh>) {
     chomp $line;
     if ($line =~ /^\[warn (\d+)\]GENELET LOGGER \{New Screen\}\{(\d+)\}\{([\.\d]+)\}\{(GET|POST)\}(\S+) (.*)$/) {
-      my ($PID, $TIME, $IP, $METHOD, $URI, $UA) = ($1, $2, $3, $4, $5, $6); 
+      my ($PID, $TIME, $IP, $METHOD, $URI, $UA) = ($1, $2, $3, $4, $5, $6);
       if (($ip && ($ip ne $IP)) || ($ua && ($ua ne $UA))) {
         $in=0;
         $follow=0;
@@ -171,7 +169,7 @@ sub metrix {
       $follow = 0;
     }
   }
-  close(D);
+  close($fh);
 
   return wantarray ? ($metrix, @olds) : $metrix;
 }
@@ -215,10 +213,9 @@ sub _log {
     }
   }
 
-  local *D;
-  open(D, ">>".$self->{FILENAME}) || return;
-  print D "[", $LEVELS[$level], " ", $$, "]", $self->{CURRENT_MSG}, "\n";
-  close(D);
+  open(my $fh, '>>:encoding(UTF-8)', $self->{FILENAME}) || return;
+  print $fh "[", $LEVELS[$level], " ", $$, "]", $self->{CURRENT_MSG}, "\n";
+  close($fh);
 
   return;
 }

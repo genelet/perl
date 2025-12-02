@@ -111,12 +111,12 @@ sub unix_from_now {
   my $gmt = shift;
 
   return unless ($gmt =~ /^(\d{1,4})-(\d\d?)-(\d\d?) (\d\d?):(\d\d?):(\d\d?)$/);
-  my $year  = $1,
-  my $month = $2;
-  my $day   = $3;
-  my $hour  = $4,
-  my $minute = $5,
-  my $second = $6,
+  my $year   = $1;
+  my $month  = $2;
+  my $day    = $3;
+  my $hour   = $4;
+  my $minute = $5;
+  my $second = $6;
   substr($month,0,1)  = '' if (substr($month,0,1)  eq '0');
   substr($day  ,0,1)  = '' if (substr($day  ,0,1)  eq '0');
   substr($hour, 0,1)  = '' if (substr($hour, 0,1)  eq '0');
@@ -129,13 +129,13 @@ sub unix_from_now {
 sub now_from_unix {
   my $t = shift || time();
   my ($s,$m,$h,$da,$mo,$ye) = localtime($t);
-  return ($ye+1900)."-".($mo+1)."-$da $h:$m:$s";
+  return sprintf("%04d-%02d-%02d %02d:%02d:%02d", $ye+1900, $mo+1, $da, $h, $m, $s);
 }
 
 sub day_from_unix {
   my $t = shift || time();
   my ($da,$mo,$ye) = (localtime($t))[3..5];
-  return ($ye+1900)."-".($mo+1)."-$da";
+  return sprintf("%04d-%02d-%02d", $ye+1900, $mo+1, $da);
 }
 
 sub usday_from_unix {
@@ -208,13 +208,13 @@ sub upload_field {
     }
   }
 
-  my $ret = open(FH, ">$dir/$name") or return $!
+  open(my $fh, '>', "$dir/$name") or return $!;
 
   my ($bytesread, $buffer);
   while ($bytesread = read($upload_fh, $buffer, 1024)) {
-    print FH $buffer;
+    print $fh $buffer;
   }
-  close(FH);
+  close($fh);
 
   $ARGS->{$field_new} = $name;
   $ARGS->{"dir_" . $field_new} = $dir;

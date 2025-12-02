@@ -26,6 +26,19 @@ __PACKAGE__->setup_accessors(
   cache      => undef,
 );
 
+sub _xml_esc {
+  my $value = shift;
+  return '' unless defined($value);
+
+  $value =~ s/&/&amp;/g;
+  $value =~ s/"/&quot;/g;
+  $value =~ s/'/&apos;/g;
+  $value =~ s/</&lt;/g;
+  $value =~ s/>/&gt;/g;
+
+  return $value;
+}
+
 sub assign_fk {
   my $self = shift;
   my ($who, $ARGS, $fk, $stamp, $duration, $extra) = @_;
@@ -283,6 +296,9 @@ sub handler {
     }
   }
 
+  my $skip_to_view = 0;
+  my ($dbh, $form, $lists, $other);
+
   $self->warn("{Controller}[Preset]{start}1");
   $error = $filter->preset();
   $self->warn("{Controller}[Preset]{end}1:",$error);
@@ -290,137 +306,142 @@ sub handler {
     if ($error eq '200') {
       return $self->send_page($ARGS->{_goutput}) if $ARGS->{_goutput};
       $error = undef;
-      goto STARTVIEW;
+      $skip_to_view = 1;
     } else {
       return $self->error_page($filter, $ARGS, $error);
     }
   }
-  $self->warn("{Controller}[Validate]{start}1");
-  $error = $filter->validate($action) and return $self->error_page($filter, $ARGS, $error);
-  $self->warn("{Controller}[Validate]{end}1");
 
-  my ($dbh, $form);
-  unless ($actionHash->{"options"} and grep {$_ eq "no_db"} @{$actionHash->{"options"}}) {
-    $self->warn("{Controller}[DB]{start}1");
-    return $self->error_page($filter, $ARGS, 1072) unless ($self->{DB} && (ref($self->{DB}) eq 'ARRAY'));
-    my $db;
-    if (ref($self->{DB}->[0]) eq 'ARRAY') {
-      my $n = scalar @{$self->{DB}};
-      if ($n==1) {
-        $db = $self->{DB}->[0];
-      } else {
-        my $master = shift @{$self->{DB}};
-        my $slave  = $self->{DB}->[int(rand() * ($n-1))];
-        if ($actionHash->{master}) {
-          $db = $master;
-        } elsif ($actionHash->{slave}) {
-          $db = $slave;
+  unless ($skip_to_view) {
+    $self->warn("{Controller}[Validate]{start}1");
+    $error = $filter->validate($action) and return $self->error_page($filter, $ARGS, $error);
+    $self->warn("{Controller}[Validate]{end}1");
+
+    unless ($actionHash->{"options"} and grep {$_ eq "no_db"} @{$actionHash->{"options"}}) {
+      $self->warn("{Controller}[DB]{start}1");
+      return $self->error_page($filter, $ARGS, 1072) unless ($self->{DB} && (ref($self->{DB}) eq 'ARRAY'));
+      my $db;
+      if (ref($self->{DB}->[0]) eq 'ARRAY') {
+        my $n = scalar @{$self->{DB}};
+        if ($n==1) {
+          $db = $self->{DB}->[0];
         } else {
-          $db = (grep {$action eq $_} qw(topics edit)) ? $slave : $master;
+          my $master = shift @{$self->{DB}};
+          my $slave  = $self->{DB}->[int(rand() * ($n-1))];
+          if ($actionHash->{master}) {
+            $db = $master;
+          } elsif ($actionHash->{slave}) {
+            $db = $slave;
+          } else {
+            $db = (grep {$action eq $_} qw(topics edit)) ? $slave : $master;
+          }
+        }
+      } else {
+        $db = $self->{DB};
+      }
+      $dbh = DBI->connect(@$db) or return $self->error_page($filter, $ARGS, 1072);
+      $self->warn("{Controller}[DB]{end}1");
+      $self->dbh_trace($dbh);
+    }
+
+    $self->warn("{Controller}[Model]{start}1");
+    $form = $model->new(dbh=>$dbh, args=>$ARGS, logger=>$self->{LOGGER}, storage=>$self->{STORAGE});
+    if ($form) {
+      $self->warn("{Controller}[Model]{end}1");
+      my $ref = $self->{STORAGE}->{$save};
+      for my $att (qw(nextpages current_table current_tables current_key current_id_auto key_in fields empties total_force sortby sortreverse pageno rowcount totalno maxpageno edit_pars update_pars insupd_pars insert_pars topics_pars)) {
+        $form->$att(ref($ref->{$att}) ? dclone($ref->{$att}) : $ref->{$att}) if exists($ref->{$att});
+      }
+      $ARGS->{$form->{EMPTIES}} = $actionHash->{$form->{EMPTIES}} if $actionHash->{$form->{EMPTIES}};
+      unless ($actionHash->{"options"} and grep {$_ eq "no_db"} @{$actionHash->{"options"}}) {
+        $error = $form->do_sql("SET NAMES 'utf8'") if $self->{DB}->[0] =~ /mysql/i;
+        if ($error) {
+          $dbh->disconnect;
+          return $self->error_page($filter, $ARGS, $error);
         }
       }
     } else {
-      $db = $self->{DB};
+      return $self->send_status_page(404);
     }
-    $dbh = DBI->connect(@$db) or return $self->error_page($filter, $ARGS, 1072);
-    $self->warn("{Controller}[DB]{end}1");
-    $self->dbh_trace($dbh);
-  }
 
-  $self->warn("{Controller}[Model]{start}1");
-  $form = $model->new(dbh=>$dbh, args=>$ARGS, logger=>$self->{LOGGER}, storage=>$self->{STORAGE});
-  if ($form) {
-    $self->warn("{Controller}[Model]{end}1");
-    my $ref = $self->{STORAGE}->{$save};
-    for my $att (qw(nextpages current_table current_tables current_key current_id_auto key_in fields empties total_force sortby sortreverse pageno rowcount totalno maxpageno edit_pars update_pars insupd_pars insert_pars topics_pars)) {
-      $form->$att(ref($ref->{$att}) ? dclone($ref->{$att}) : $ref->{$att}) if exists($ref->{$att});
-    }
-    $ARGS->{$form->{EMPTIES}} = $actionHash->{$form->{EMPTIES}} if $actionHash->{$form->{EMPTIES}};
-    unless ($actionHash->{"options"} and grep {$_ eq "no_db"} @{$actionHash->{"options"}}) {
-      $error = $form->do_sql("SET NAMES 'utf8'") if $self->{DB}->[0] =~ /mysql/i;
-      if ($error) {
-        $dbh->disconnect;
+    my $nextextras = [];
+    my $onceextras = [];
+    $self->warn("{Controller}[Before]{start}1");
+    $error = $filter->before($form, $extra, $nextextras, $onceextras);
+    $self->warn("{Controller}[Before]{end}1:",$error);
+    if ($error) {
+      $dbh->disconnect if $dbh;
+      if ($error eq '200') {
+        return $self->send_page($ARGS->{_goutput}) if $ARGS->{_goutput};
+        $error = undef;
+        $skip_to_view = 1;
+      } else {
         return $self->error_page($filter, $ARGS, $error);
       }
     }
-  } else {
-    return $self->send_status_page(404);
-  }
 
-  my $nextextras = [];
-  my $onceextras = [];
-  $self->warn("{Controller}[Before]{start}1");
-  $error = $filter->before($form, $extra, $nextextras, $onceextras);
-  $self->warn("{Controller}[Before]{end}1:",$error);
-  if ($error) {
-    $dbh->disconnect if $dbh;
-    if ($error eq '200') {
-      return $self->send_page($ARGS->{_goutput}) if $ARGS->{_goutput};
-      $error = undef;
-      goto STARTVIEW;
-    } else {
-      return $self->error_page($filter, $ARGS, $error);
+    unless ($skip_to_view) {
+      unless ($actionHash->{"options"} and grep {$_ eq "no_method"} @{$actionHash->{"options"}}) {
+        $self->warn("{Controller}[Action]{start}1");
+        $error = $form->can($action) ? $form->$action($extra, @$nextextras) : 1051;
+        $self->warn("{Controller}[Action]{end}1:",$error);
+        if ($error) {
+          $dbh->disconnect if $dbh;
+          return $self->error_page($filter, $ARGS, $error);
+        }
+      }
+
+      $lists = $form->lists();
+      # 1) don't asign any fk_tobe to admin role
+      # 2) secret is not there or fk_tobe is not defined
+      # 3) if the key to be is the role id, not assign anything
+      if ($fk && $self->{SECRET} && $fk->[2] && $fk->[3] && ($fk->[2] ne $ARGS->{_gidname})) {
+        $self->warn("{Controller}[FKout]{start}1");
+        $self->assign_fk_tobe($lists, $fk, $ARGS->{_gwhen}, $who, $ARGS->{$ARGS->{_gidname}});
+        $self->warn("{Controller}[FKout]{end}1");
+      }
+
+      $self->warn("{Controller}[After]{start}1");
+      $error = $filter->after($form, @$onceextras);
+      $self->warn("{Controller}[After]{end}1:",$error);
+      $dbh->disconnect if defined($dbh);
+
+      if ($error) {
+        undef $form;
+        if ($error eq '200') {
+          return $self->send_page($ARGS->{_goutput}) if $ARGS->{_goutput};
+          $error = undef;
+          $skip_to_view = 1;
+        } else {
+          return $self->error_page($filter, $ARGS, $error);
+        }
+      }
+
+      unless ($skip_to_view) {
+        $other = $form->other();
+
+        $self->warn("{Controller}[SendBlocks]{start}1");
+        $error = $filter->send_blocks($lists, $other);
+        if ($self->{STOP_IF_BLOCKS}) {
+          return $self->error_page($filter, $ARGS, $error) if $error;
+        } else {
+          $error = undef;
+        }
+        $self->warn("{Controller}[SendBlocks]{end}1");
+
+        if (($action eq $self->{LOGINAS_NAME}) and $other->{$self->{LOGINAS_NAME}}) {
+          $self->warn("{Controller}[Loginas]{start}1");
+          $error = $self->login_as($other->{$self->{LOGINAS_NAME}});
+          $self->warn("{Controller}[Loginas]{error}$error");
+          return $self->error_page($filter, $ARGS, $error) if $error;
+          $self->warn("{Controller}[Loginas]{end}1");
+          return $self->send_status_page(303);
+        }
+      }
     }
   }
 
-  unless ($actionHash->{"options"} and grep {$_ eq "no_method"} @{$actionHash->{"options"}}) {
-    $self->warn("{Controller}[Action]{start}1");
-    $error = $form->can($action) ? $form->$action($extra, @$nextextras) : 1051;
-    $self->warn("{Controller}[Action]{end}1:",$error);
-    if ($error) {
-      $dbh->disconnect if $dbh;
-      return $self->error_page($filter, $ARGS, $error);
-    }
-  }
-
-  my $lists = $form->lists();
-  # 1) don't asign any fk_tobe to admin role
-  # 2) secret is not there or fk_tobe is not defined
-  # 3) if the key to be is the role id, not assign anything
-  if ($fk && $self->{SECRET} && $fk->[2] && $fk->[3] && ($fk->[2] ne $ARGS->{_gidname})) {
-    $self->warn("{Controller}[FKout]{start}1");
-    $self->assign_fk_tobe($lists, $fk, $ARGS->{_gwhen}, $who, $ARGS->{$ARGS->{_gidname}});
-
-    $self->warn("{Controller}[FKout]{end}1");
-  }
-
-  $self->warn("{Controller}[After]{start}1");
-  $error = $filter->after($form, @$onceextras);
-  $self->warn("{Controller}[After]{end}1:",$error);
-  $dbh->disconnect if defined($dbh);
-
-  if ($error) {
-    undef $form;
-    if ($error eq '200') {
-      return $self->send_page($ARGS->{_goutput}) if $ARGS->{_goutput};
-      $error = undef;
-      goto STARTVIEW;
-    } else {
-      return $self->error_page($filter, $ARGS, $error);
-    }
-  }
- 
-  my $other = $form->other();
-
-  $self->warn("{Controller}[SendBlocks]{start}1");
-  $error = $filter->send_blocks($lists, $other);
-  if ($self->{STOP_IF_BLOCKS}) {
-    return $self->error_page($filter, $ARGS, $error) if $error;
-  } else {
-    $error = undef;
-  }
-  $self->warn("{Controller}[SendBlocks]{end}1");
-
-  if (($action eq $self->{LOGINAS_NAME}) and $other->{$self->{LOGINAS_NAME}}) {
-    $self->warn("{Controller}[Loginas]{start}1");
-	$error = $self->login_as($other->{$self->{LOGINAS_NAME}});
-    $self->warn("{Controller}[Loginas]{error}$error");
-    return $self->error_page($filter, $ARGS, $error) if $error;
-    $self->warn("{Controller}[Loginas]{end}1");
-    return $self->send_status_page(303);
-  } 
-
-  STARTVIEW:
+  # View rendering (formerly STARTVIEW label)
 
   $self->warn("{Controller}[View]{start}1");
   my $output = '';
@@ -476,17 +497,29 @@ sub handler {
   return $self->send_page($output);
 }
  
+sub _safe_dump {
+  # Limit Dumper output to prevent information disclosure
+  my $data = shift;
+  my $max_len = shift || 500;
+  my $dump = Dumper($data);
+  if (length($dump) > $max_len) {
+    $dump = substr($dump, 0, $max_len) . '... [truncated]';
+  }
+  # Remove potentially sensitive path information
+  $dump =~ s/\/[\w\/\-\.]+\/(lib|bin|etc|var|tmp|home)\//[path]\//g;
+  return $dump;
+}
+
 sub error_page {
   my $self = shift;
   my ($filter, $ARGS, $error) = @_;
 
   if (ref($error) eq 'HASH') {
     $ARGS->{error}    = "SYSTEM";
-    $ARGS->{errorstr} = Dumper($error);
+    $ARGS->{errorstr} = _safe_dump($error);
   } elsif (ref($error) eq 'ARRAY') {
     my $newcode = shift @$error;
     $ARGS->{error}    = $newcode;
-    #$ARGS->{errorstr} = $self->error_str($newcode) . join(" ", @$error);
     $ARGS->{errorstr} = join(" ", @$error);
   } else {
     return $self->send_status_page($error) if ($error =~ /^\d+$/ && $error < 1000);
@@ -514,8 +547,8 @@ sub error_page {
     $self->{R}->{headers_out}->{'Access-Control-Allow-Origin'} = '*';
   } elsif ($ARGS->{_gview} eq 'xml') {
     $output = '<?xml version="1.0" encoding="UTF-8"?>'."\n<data>
-<error>".$ARGS->{error}."</error>
-<errorstr>".$ARGS->{errorstr}."</errorstr>
+<error>"._xml_esc($ARGS->{error})."</error>
+<errorstr>"._xml_esc($ARGS->{errorstr})."</errorstr>
 </data>\n";
   } elsif ($ARGS->{_gview} eq 'form') {
     return $self->send_status_page(401);
@@ -523,7 +556,7 @@ sub error_page {
     $e = $filter->get_errorpage(\$output);
   }
 
-  return $self->send_nocache($e ? "Template error: ".Dumper($e).". Original error: ".$ARGS->{error}.": ".$ARGS->{errorstr} : $output);
+  return $self->send_nocache($e ? "Template error: "._safe_dump($e, 200).". Original error: ".$ARGS->{error}.": ".$ARGS->{errorstr} : $output);
 }
 
 sub _json_data {
