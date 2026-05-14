@@ -533,24 +533,25 @@ sub error_page {
 
   my $output = '';
   my $e;
-  if ($ARGS->{_gview} eq 'jsonp') {
+  my $view = $ARGS->{_gview} || $ARGS->{_gtype};
+  if ($view eq 'jsonp') {
     if ($output = $self->_json_error($ARGS->{error}, $ARGS->{errorstr})) {
       $output =~ s/\n//g;
       $output = $ARGS->{$self->{CALLBACK_NAME}}.'('.$output.')';
     } else {
       $e = $@;
     }
-  } elsif ($ARGS->{_gview} eq 'json') {
+  } elsif ($view eq 'json') {
     unless ($output = $self->_json_error($ARGS->{error}, $ARGS->{errorstr})) {
       $e = $@;
     }
     $self->{R}->{headers_out}->{'Access-Control-Allow-Origin'} = '*';
-  } elsif ($ARGS->{_gview} eq 'xml') {
+  } elsif ($view eq 'xml') {
     $output = '<?xml version="1.0" encoding="UTF-8"?>'."\n<data>
 <error>"._xml_esc($ARGS->{error})."</error>
 <errorstr>"._xml_esc($ARGS->{errorstr})."</errorstr>
 </data>\n";
-  } elsif ($ARGS->{_gview} eq 'form') {
+  } elsif ($view eq 'form') {
     return $self->send_status_page(401);
   } else {
     $e = $filter->get_errorpage(\$output);

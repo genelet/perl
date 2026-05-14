@@ -125,7 +125,6 @@ sub validate {
 	|| ($action eq 'edit' && ($method eq 'GET' || $method eq 'GET_item'))
 	|| ($action eq 'startnew' && $method eq 'GET')
 	|| ($action eq 'loginas' && $method eq 'GET')
-	|| ($action eq 'delete' && $method eq 'GET')
 	|| ($action eq $self->{DEFAULT_ACTIONS}->{$method})
 	|| grep {$method eq $_} @$allowed);
 

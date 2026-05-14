@@ -3,6 +3,24 @@ package Genelet::Template;
 
 use strict;
 use Template;
+use URI::Escape qw(uri_escape_utf8);
+
+sub _html_escape {
+  my $value = shift;
+  return '' unless defined $value;
+  $value =~ s/&/&amp;/g;
+  $value =~ s/"/&quot;/g;
+  $value =~ s/'/&#39;/g;
+  $value =~ s/</&lt;/g;
+  $value =~ s/>/&gt;/g;
+  return $value;
+}
+
+sub _uri_escape {
+  my $value = shift;
+  return '' unless defined $value;
+  return uri_escape_utf8($value);
+}
 
 sub get_errorpage {
   my $self = shift;
@@ -31,7 +49,15 @@ sub _get_template {
   my $self = shift;
   my ($ARGS, $action, $lists, $other, $output_ref, $dir, $file, $extra) = @_;
 
-  my $tt = Template->new({INCLUDE_PATH=>$dir, RELATIVE => 1}) or return [1088, $Template::ERROR];
+  my $tt = Template->new({
+    INCLUDE_PATH => $dir,
+    RELATIVE     => 1,
+    FILTERS      => {
+      html => \&_html_escape,
+      attr => \&_html_escape,
+      uri  => \&_uri_escape,
+    },
+  }) or return [1088, $Template::ERROR];
 
   my $hash = {$action => $lists} if ($action and $lists);
   for my $key (keys %$ARGS) {

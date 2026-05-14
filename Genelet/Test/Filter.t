@@ -8,7 +8,7 @@ use warnings;
 use CGI;
 use Data::Dumper;
 use Genelet::Filter;
-use Test::More tests=>13;
+use Test::More tests=>17;
 
 BEGIN { use_ok('Genelet::Filter'); }
 
@@ -49,9 +49,13 @@ $ENV{REQUEST_METHOD} = 'GET';
 ok(!$filter->validate('edit'), "validate edit");
 $ENV{REQUEST_METHOD} = 'PUT';
 ok(!$filter->validate('update'), "validate update");
-ok(!$filter->validate('topics'), "validate topics not touched");
+is($filter->validate('topics'), 1038, "PUT topics is rejected");
 $ENV{REQUEST_METHOD} = 'POST';
 is_deeply($filter->validate('insert'), [1035, 'company'], "company is missing");
+$ENV{REQUEST_METHOD} = 'GET';
+is($filter->validate('delete'), 1038, "GET delete is rejected");
+$ENV{REQUEST_METHOD} = 'POST';
+ok(!$filter->validate('delete'), "POST delete is allowed by legacy browser default");
 
 my ($action, $hash) = $filter->get_action('action');
 ok($action eq 'insert', "action is insert");
@@ -62,5 +66,20 @@ ok($hash->{validate}->[1] eq 'email', "validate 1 is email");
 $r->param(-name=>'action', -value=>'Lists');
 ($action, $hash) = $filter->get_action('action');
 ok($action eq 'topics', "action is topics, alias Lists");
+
+$ARGS = {
+  _gwho => 'a',
+  _gaction => 'delete',
+  _gidname => 'adminid',
+  _gwhen => time(),
+  adminid => 'ROOT',
+};
+$filter->args($ARGS);
+$filter->pubrole('p');
+$filter->secret('test-secret');
+$ENV{REQUEST_METHOD} = 'POST';
+is($filter->preset(), 1046, "POST delete without CSRF is rejected");
+$ARGS->{csrf} = $filter->sign('adminid', 'ROOT');
+ok(!$filter->preset(), "POST delete with CSRF is accepted");
 
 exit;
