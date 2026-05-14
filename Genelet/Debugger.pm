@@ -253,8 +253,13 @@ sub color {
     }
     if ($cmd) {
       my @customs;
+      my %orig_inc;
+      {
+        no warnings 'once';
+        %orig_inc = map { $_ => 1 } @lib::ORIG_INC;
+      }
       for my $path (@INC) {
-        push(@customs, $path) unless (grep {$_ eq $path} @lib::ORIG_INC);
+        push(@customs, $path) unless $orig_inc{$path};
       }
       $cmd = "export PERLLIB=".join(':', @customs)."; ".$cmd if (@customs);
       open(my $fh, '-|', $cmd) || die $!;

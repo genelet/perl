@@ -2,6 +2,7 @@ package Genelet::Beacon;
 
 use strict;
 use Data::Dumper;
+use JSON;
 use HTTP::Request::Common;
 use HTTP::Response;
 use Genelet::Dispatch;
@@ -19,6 +20,33 @@ __PACKAGE__->setup_accessors(
   role   => '',
   header => {'Content-Type' => "application/x-www-form-urlencoded"}
 );
+
+sub _remember_csrf {
+  my $self = shift;
+  my $resp = shift or return;
+  return unless ($self->{TAG} eq 'json' && $resp->content);
+  my $hash = eval { JSON->new->utf8(0)->decode($resp->content) };
+  return unless ($hash && $hash->{relationships} && $hash->{relationships}->{csrf});
+  $self->{CSRF} = $hash->{relationships}->{csrf};
+  return;
+}
+
+sub _has_field {
+  my ($data, $name) = @_;
+  return unless ref($data) eq 'ARRAY';
+  for (my $i = 0; $i < @$data; $i += 2) {
+    return 1 if defined($data->[$i]) && $data->[$i] eq $name;
+  }
+  return;
+}
+
+sub _append_csrf {
+  my ($self, $data) = @_;
+  return unless ref($data) eq 'ARRAY';
+  return if _has_field($data, 'csrf');
+  push @$data, csrf => $self->{CSRF} if $self->{CSRF};
+  return;
+}
 
 sub update_cookie {
   my $self = shift;
@@ -61,7 +89,9 @@ sub get_mockup {
   $query = "?$query" if $query;
   my $r = GET($s_url."$script/$role/".$self->{TAG}."/$obj".$query, %{$self->{HEADER}});
   my $output = Genelet::Dispatch::run_test($r, $self->{IP}, $self->{CONFIG}, $self->{LIB}, $self->{COMPS});
-  return HTTP::Response->parse($output);
+  my $resp = HTTP::Response->parse($output);
+  $self->_remember_csrf($resp);
+  return $resp;
 }
 
 sub post_mockup {
@@ -72,9 +102,23 @@ sub post_mockup {
   my $s_url = $self->{CONFIG}->{Server_url};
   my $script = $self->{CONFIG}->{Script};
 
+  my $login_name = $self->{CONFIG}->{Login_name} || 'login';
+  unless ($obj eq $login_name || $self->{ROLE} eq ($self->{CONFIG}->{Pubrole} || 'p') || $self->{CSRF} || _has_field($data, 'csrf')) {
+    my $seed_obj = $obj;
+    my $seed_query = 'action=topics';
+    if ($self->{ROLE} eq 'm') {
+      $seed_obj = 'member';
+      $seed_query = 'action=edit';
+    }
+    $self->get_mockup($seed_obj, $seed_query);
+  }
+  $self->_append_csrf($data);
+
   my $r = POST($s_url."$script/$role/".$self->{TAG}."/$obj", %{$self->{HEADER}}, Content=>$data);
   my $output = Genelet::Dispatch::run_test($r, $self->{IP}, $self->{CONFIG}, $self->{LIB}, $self->{COMPS});
-  return HTTP::Response->parse($output);
+  my $resp = HTTP::Response->parse($output);
+  $self->_remember_csrf($resp);
+  return $resp;
 }
 
 sub get_credential {

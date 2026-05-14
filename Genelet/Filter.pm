@@ -106,6 +106,7 @@ sub get_action {
   return ($action, $actions->{$action}) if $actions->{$action};
 
   while (my ($key, $value) = each %$actions) {
+    next unless $value->{aliases};
     return ($key, $value) if (grep {$_ eq $action} @{$value->{aliases}});
   }
 
@@ -117,19 +118,21 @@ sub validate {
   my $action = shift || $self->{ARGS}->{_gaction};
 
   my $actionHash = $self->{ACTIONS}->{$action};
-  my $validate = $actionHash->{'validate'} or return;
-  for my $field (@$validate) {
-    return [1035, $field] unless defined($self->{ARGS}->{$field});
-  }
-
   my $method = $ENV{REQUEST_METHOD};
-  return 1038 unless ($method eq 'POST'
+  my $allowed = $actionHash->{'method'} || [];
+  my %legacy_post = map { $_ => 1 } qw(insert update delete insupd);
+  return 1038 unless (($legacy_post{$action} && $method eq 'POST')
 	|| ($action eq 'edit' && ($method eq 'GET' || $method eq 'GET_item'))
 	|| ($action eq 'startnew' && $method eq 'GET')
 	|| ($action eq 'loginas' && $method eq 'GET')
 	|| ($action eq 'delete' && $method eq 'GET')
 	|| ($action eq $self->{DEFAULT_ACTIONS}->{$method})
-	|| grep {$method eq $_} @{$actionHash->{'method'}});
+	|| grep {$method eq $_} @$allowed);
+
+  my $validate = $actionHash->{'validate'} or return;
+  for my $field (@$validate) {
+    return [1035, $field] unless defined($self->{ARGS}->{$field});
+  }
 
   return;
 }
@@ -143,7 +146,7 @@ sub preset {
   my $actionHash = $self->{ACTIONS}->{$action};
 
   if ( ($actionHash->{options} && grep($_ eq 'csrf', @{$actionHash->{options}})) or
-       (grep($_ eq $ENV{REQUEST_METHOD}, qw(PUT POST DELETE)) && grep($_ eq $action, qw(insert update delete insupd)))
+       (grep($_ eq $ENV{REQUEST_METHOD}, qw(PUT POST DELETE PATCH)) && grep($_ eq $action, qw(insert update delete insupd)))
   ) {
     my $idname = $ARGS->{_gidname};
     my $tk = $ARGS->{$self->{CSRF_NAME}};
@@ -167,6 +170,11 @@ sub after {
 
   my $ARGS = $self->{ARGS};
 
+  unless ($self->{PUBROLE} eq $ARGS->{_gwho}) {
+    my $idname = $ARGS->{_gidname};
+    $form->{OTHER}->{$self->{CSRF_NAME}} = $self->sign($idname, $ARGS->{$idname});
+  }
+
   return unless $self->{ONCEPAGES};
   my $nextpages = $self->{ONCEPAGES}->{$self->{ARGS}->{g_action}} or return;
 
@@ -175,11 +183,6 @@ sub after {
     my $err = $form->call_once($page, $_[$i]);
     return $err if $err;
     $i++;
-  }
-
-  unless ($self->{PUBROLE} eq $ARGS->{_gwho}) {
-    my $idname = $ARGS->{_gidname};
-    $form->{OTHER}->{$self->{CSRF_NAME}} = $self->sign($idname, $ARGS->{$idname});
   }
 
   return;
