@@ -24,7 +24,18 @@ my %actions = (
 my $r = CGI->new();
 $r->param(-name=>'action', -value=>'insert');
 
-my $filter = Genelet::Filter->new(r=>$r, args=>$ARGS);
+my $filter = Genelet::Filter->new(
+  r=>$r,
+  args=>$ARGS,
+  default_actions => {
+    "GET"=>"topics",
+    "GET_item"=>"edit",
+    "PUT"=>"update",
+    "POST"=>"insert",
+    "DELETE"=>"delete",
+    "PATCH"=>"insupd",
+  },
+);
 
 ok($filter->can('preset'), "Preset ok");
 ok($filter->can('before'), "Before ok");
@@ -34,10 +45,13 @@ $filter->actions(\%actions);
 
 $ARGS->{memberid} = 0;
 $filter->args($ARGS);
+$ENV{REQUEST_METHOD} = 'GET';
 ok(!$filter->validate('edit'), "validate edit");
+$ENV{REQUEST_METHOD} = 'PUT';
 ok(!$filter->validate('update'), "validate update");
 ok(!$filter->validate('topics'), "validate topics not touched");
-ok($filter->validate('insert') eq 'company', "company is missing");
+$ENV{REQUEST_METHOD} = 'POST';
+is_deeply($filter->validate('insert'), [1035, 'company'], "company is missing");
 
 my ($action, $hash) = $filter->get_action('action');
 ok($action eq 'insert', "action is insert");

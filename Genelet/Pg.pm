@@ -14,4 +14,21 @@ sub last_insertid {
   return $hash->{auto_id};
 }
 
+sub guess_fields {
+  my $self = shift;
+
+  my $lists = [];
+  my $err = $self->select_sql_label(
+    $lists,
+    "SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY ordinal_position",
+    ['Field'],
+    $self->{CURRENT_TABLE}
+  );
+  return $err if $err;
+
+  $self->{GUESSED} = [map {$_->{Field}} @$lists];
+
+  return;
+}
+
 1;

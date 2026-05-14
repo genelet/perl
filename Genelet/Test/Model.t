@@ -4,10 +4,11 @@ use lib '.';
 use lib '../..';
 
 package Model;
-use Data::Dumper;
 use Genelet::Model;
 use Genelet::Crud;
 use Genelet::SQLite;
+use Genelet::Mysql;
+use Genelet::Pg;
 our @ISA = qw(Genelet::Model Genelet::Crud Genelet::SQLite);
 
 
@@ -15,23 +16,18 @@ package main;
 
 use strict;
 use warnings;
-use DBI;
-use Data::Dumper;
-use Genelet::Logger;
+use Genelet::Test::DBUtil qw(test_db create_test_table drop_test_table db_module);
 use Test::More tests=>1035;
 
 BEGIN { use_ok('Genelet::Model'); }
 
-my $dbfile = "lite.db";
-unlink $dbfile if (-e $dbfile);
-my $table = 'testing';
-my $dbh = DBI->connect("dbi:SQLite:dbname=$dbfile","","") || die $!;
-$dbh->do("CREATE TABLE $table (
-id	integer primary key asc,
-x,
-y
-)") || die $!;
-END { $dbh->do("DROP TABLE $table"); $dbh->disconnect; unlink $dbfile;}
+@Model::ISA = ('Genelet::Model', 'Genelet::Crud', db_module());
+
+my ($dbh, $connect_error) = test_db();
+BAIL_OUT($connect_error) unless $dbh;
+my $table = 'testing_' . $$;
+create_test_table($dbh, $table) || die $dbh->errstr;
+END { drop_test_table($dbh, $table); $dbh->disconnect if $dbh; }
 
 my $ARGS = {};
 my $model = Model->new(dbh=>$dbh, current_table=>$table);

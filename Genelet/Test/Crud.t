@@ -4,10 +4,11 @@ use lib '.';
 use lib '../..';
 
 package Crud;
-use Data::Dumper;
 use Genelet::Model;
 use Genelet::Crud;
 use Genelet::SQLite;
+use Genelet::Mysql;
+use Genelet::Pg;
 our @ISA = qw(Genelet::Model Genelet::Crud Genelet::SQLite);
 
 sub new {
@@ -27,9 +28,8 @@ package main;
 
 use strict;
 use warnings;
-use DBI;
-use Data::Dumper;
 use Genelet::Logger;
+use Genelet::Test::DBUtil qw(test_db create_test_table drop_test_table db_module);
 use Test::More tests=>24;
 
 use constant TMP => '/tmp/genelet_logger_test';
@@ -42,18 +42,16 @@ my $logger = Genelet::Logger->new(
   filename=>TMP(),
 );
 
-my $dbfile = "lite.db";
-unlink $dbfile if (-e $dbfile);
-my $table = 'testing';
-my $dbh = DBI->connect("dbi:SQLite:dbname=$dbfile","","") || die $!;
-$dbh->do("CREATE TABLE $table (
-id	integer primary key asc,
-x,
-y
-)") || die $!;
-END { $dbh->do("DROP TABLE $table"); $dbh->disconnect; unlink $dbfile;}
+@Crud::ISA = ('Genelet::Model', 'Genelet::Crud', db_module());
+
+my ($dbh, $connect_error) = test_db();
+BAIL_OUT($connect_error) unless $dbh;
+my $table = 'testing_' . $$;
+create_test_table($dbh, $table) || die $dbh->errstr;
+END { drop_test_table($dbh, $table); $dbh->disconnect if $dbh; }
 
 my $crud = Crud->new(dbh=>$dbh, current_table=>$table, logger=>$logger);
+$crud->current_key('id') if $crud->can('current_key');
 my $err = $crud->guess_fields();
 ok(!$err, "no error found in guessing fields");
 my $cols = $crud->guessed();
@@ -104,6 +102,6 @@ $err = $crud->insert_hash($hash);
 is($err, 1171, "catch error 1171: execute failed in inserted, see logger.");
 
 $err = $crud->update_hash({z=>'zz'}, 'id', 3);
-is($err, 1074, "catch error 1074: do failed in updated, see logger.");
+ok($err == 1074 || $err == 1173, "catch update failure, see logger.");
 
 exit;

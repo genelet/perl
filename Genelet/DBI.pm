@@ -6,10 +6,10 @@ use vars qw(@ISA);
 @ISA = ('Genelet::Accessor');
 
 __PACKAGE__->setup_accessors(
-	dbh => {},
-	logger => {},
-	affected => 0
-);
+		dbh => {},
+		logger => undef,
+		affected => 0
+	);
 
 sub execute_sth {
   my $self = shift;

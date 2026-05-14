@@ -1,8 +1,8 @@
 #!/usr/bin/perl
 
 use strict;
-use Data::Dumper;
-use Test::More tests => 1;
+use warnings;
+use Test::More;
 use lib '.';
 use lib '../..';
 use Genelet::Tree;
@@ -97,15 +97,13 @@ $ref = get_fks_ref();
 #warn Dumper \@parents;
 
 $ref = get_fks_ref();
-warn 11111111111111;
-warn Dumper $ref;
 @parents = Genelet::Tree::tree_find_parents("member__memberid", $ref, 'pk', 'history__historyid');
-warn 22222222222;
-warn Dumper \@parents;
+is(scalar @parents, 3, "member has three parent links");
+is($parents[-1]->{pk}, 'member__memberid', "member parent found");
 
 $ref = get_fks_ref();
 @parents = Genelet::Tree::tree_find_parents("company__companyid", $ref, 'pk', 'history__historyid');
-warn 333333333333;
-warn Dumper \@parents;
+is(scalar @parents, 2, "company has two parent links");
+is($parents[-1]->{pk}, 'company__companyid', "company parent found");
 
-exit;
+done_testing();

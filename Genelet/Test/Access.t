@@ -26,6 +26,18 @@ use warnings;
 use Data::Dumper;
 use Test::More tests=>20;
 
+sub capture_stdout (&) {
+  my ($code) = @_;
+  my $output = '';
+  my $result;
+  {
+    local *STDOUT;
+    open STDOUT, '>', \$output or die "Can't capture STDOUT: $!";
+    $result = $code->();
+  }
+  return $result;
+}
+
 my $a = Access->new(
 	secret => "12345",
 	coding => "67890",
@@ -51,7 +63,7 @@ ok($hash->{'X-Forwarded-User'} eq 'name', "user is 'name'");
 
 $ENV{REQUEST_URI}  = "http://my.foo.bar/request?z=req_with_quesetion";
 $ENV{QUERY_STRING} = "x=a&y=b";
-$x = $a->forbid(1024,'m','e');
+$x = capture_stdout { $a->forbid(1024,'m','e') };
 ok(!$x, "redirect is generated");
 $hash = $a->r()->{headers_out};
 ok($hash->{'Content-Type'} eq 'text/html; charset=UTF-8', "content type");
@@ -59,7 +71,7 @@ ok($hash->{'Location'} eq 'http://www.foo.bar/handler/m/e/login?go_uri=http%3A%2
 ok($hash->{'Set-Cookie'}->[0] eq 'go_probe=http%3A%2F%2Fmy.foo.bar%2Frequest%3Fz%3Dreq_with_quesetion%3Fx%3Da%26y%3Db; domain=; path=/', "first cookie");
 ok($hash->{'Set-Cookie'}->[1] eq 'surface=0; domain=; path=/; Max-Age=0; Expires=Fri, 01-Jan-1980 01:00:00 GMT', "second cookie");
 
-$a->send_page("abcdefg");
+capture_stdout { $a->send_page("abcdefg") };
 ok(!$x, "normal page");
 
 # stats plus 3600 seconds as the 14th elements
@@ -79,7 +91,7 @@ my @stats = (
           8,
           3600
 );
-$a->send_page("abcdefg",1,@stats);
+capture_stdout { $a->send_page("abcdefg",1,@stats) };
 ok(!$x, "new caching page");
 $hash = $a->r()->{headers_out};
 ok($hash->{"Last-Modified"} eq "Sun, 17 Apr 2011 18:35:13 GMT", "last modified");
@@ -90,7 +102,7 @@ ok($hash->{"Expires"} eq "Sun, 17 Apr 2011 19:35:13 GMT", "expire");
 
 $ENV{HTTP_IF_MODIFIED_SINCE} = $hash->{"Last-Modified"};
 $ENV{HTTP_IF_NONE_MATCH} = $hash->{"Etag"};
-$a->send_page("abcdefg",1,@stats);
+capture_stdout { $a->send_page("abcdefg",1,@stats) };
 ok(!$x, "cached page, you should see Status: 304 Not Modified");
 
 exit;

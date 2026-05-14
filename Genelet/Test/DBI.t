@@ -4,33 +4,25 @@ use lib '.';
 use lib '../..';
 
 use strict;
-use Data::Dumper;
+use warnings;
 use Genelet::DBI;
+use Genelet::Test::DBUtil qw(test_db create_test_table drop_test_table);
 
-use DBI;
 use Test::More tests=>12;
-
-use constant TMP => '/tmp/genelet_logger_test';
 
 BEGIN { use_ok('Genelet::DBI'); }
 
-my $dbfile = "lite.db";
-unlink $dbfile if (-e $dbfile);
-my $table = 'testing';
-my $dbh = DBI->connect("dbi:SQLite:dbname=$dbfile","","") || die $!;
-$dbh->do("CREATE TABLE $table (
-id	integer primary key asc,
-x,
-y
-)") || die $!;
-END { $dbh->do("DROP TABLE $table"); $dbh->disconnect; unlink $dbfile;}
+my ($dbh, $connect_error) = test_db();
+BAIL_OUT($connect_error) unless $dbh;
+my $table = 'testing_' . $$;
+create_test_table($dbh, $table) || die $dbh->errstr;
+END { drop_test_table($dbh, $table); $dbh->disconnect if $dbh; }
 
 my $dbi = Genelet::DBI->new(dbh=>$dbh);
 
-my $hash = {x=>'a',y=>'b'};
-my $err = $dbi->do_sql("INSERT INTO $table (x,y) VALUES ('a','b')");
+my $err = $dbi->do_sql("INSERT INTO $table (x,y) VALUES (?,?)", 'a', 'b');
 ok(!$err, "no error found for insert");
-$err = $dbi->do_sql("INSERT INTO $table (id,x,y) VALUES (2,'c','d')");
+$err = $dbi->do_sql("INSERT INTO $table (id,x,y) VALUES (?,?,?)", 2, 'c', 'd');
 ok(!$err, "no error found for insert");
 
 my $lists = [];

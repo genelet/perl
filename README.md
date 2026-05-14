@@ -47,31 +47,47 @@ Genelet is an Object-Oriented Perl MVC web framework designed for building large
 ### Minimum Perl Version
 - Perl 5.10 or higher
 
+### Debian/Ubuntu Build Prerequisites
+
+Some CPAN modules build against system libraries. On Debian or Ubuntu, install
+the common build tools and headers first:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential cpanminus pkg-config \
+  libxml2-dev libssl-dev zlib1g-dev \
+  libsqlite3-dev default-libmysqlclient-dev libpq-dev
+```
+
 ### CPAN Dependencies
 
-```
-JSON
-XML::LibXML
-DBI
-LWP::UserAgent
-URI
-URI::Escape
-Digest::HMAC_SHA1
-Digest::SHA
-MIME::Base64
-Net::SMTP
-Template (Template Toolkit)
-Test::More
+Runtime modules used by the framework:
+
+```bash
+cpanm CGI CGI::Fast DBI Digest::HMAC_SHA1 JSON LWP::UserAgent \
+  HTTP::Request::Common HTTP::Response MIME::Base64 MIME::Lite \
+  Net::SMTP Net::SSLeay Template URI XML::LibXML
 ```
 
-### Database Drivers (as needed)
+Test modules:
+
+```bash
+cpanm Test::More Test::Class DBD::SQLite
 ```
-DBD::mysql    # For MySQL
-DBD::Pg       # For PostgreSQL
-DBD::SQLite   # For SQLite
+
+Optional database drivers:
+
+```bash
+cpanm DBD::SQLite   # SQLite
+cpanm DBD::Pg       # PostgreSQL
+cpanm DBD::mysql    # MySQL
 ```
 
 ## Installation
+
+This repository does not currently include `Makefile.PL`, `cpanfile`, or
+`META.*` package metadata. Use it from a checkout and install the needed CPAN
+modules directly.
 
 1. Clone the repository:
 ```bash
@@ -79,18 +95,23 @@ git clone https://github.com/your-repo/genelet-perl.git
 cd genelet-perl
 ```
 
-2. Install dependencies:
+2. Install runtime dependencies:
 ```bash
-cpanm JSON XML::LibXML DBI LWP::UserAgent URI Digest::HMAC_SHA1 MIME::Base64 Net::SMTP Template Test::More
+cpanm CGI CGI::Fast DBI Digest::HMAC_SHA1 JSON LWP::UserAgent \
+  HTTP::Request::Common HTTP::Response MIME::Base64 MIME::Lite \
+  Net::SMTP Net::SSLeay Template URI XML::LibXML
 ```
 
-3. Install database driver:
+3. Install test dependencies:
 ```bash
-cpanm DBD::mysql    # For MySQL
-# or
-cpanm DBD::Pg       # For PostgreSQL
-# or
-cpanm DBD::SQLite   # For SQLite
+cpanm Test::More Test::Class DBD::SQLite
+```
+
+4. Install any optional database drivers you need:
+```bash
+cpanm DBD::SQLite   # SQLite
+cpanm DBD::Pg       # PostgreSQL
+cpanm DBD::mysql    # MySQL
 ```
 
 ## Quick Start
@@ -980,19 +1001,15 @@ $gcm->send($registration_id, {message => 'Hello!'});
 
 ## Testing
 
-### Running Tests
+The default test suite runs against temporary SQLite databases:
 
 ```bash
-cd Genelet/Test
-perl Model.t
-perl DBI.t
-perl Crud.t
-perl Filter.t
-perl Utils.t
-perl Logger.t
-perl Cache.t
-perl Access.t
+prove -I. -r Genelet/Test
 ```
+
+DB-backed tests use SQLite by default. They can also run against Docker
+PostgreSQL or MySQL by setting `GENELET_TEST_DSN`, `GENELET_TEST_USER`, and
+`GENELET_TEST_PASS`; see [TESTING.md](TESTING.md) for those flows.
 
 ### Writing Tests
 

@@ -58,7 +58,7 @@ my %errors  = (
 	1033 => "Web server configuration error.",
 	1035 => "This input field is missing: ",
 	1036 => "Please make sure your browser supports cookie.",
-	1037 => "Missing input.",
+		1037 => "Missing Login or Password.",
 
 	1040 => "Empty field.",
 	1041 => "Foreign key forced but its value not provided.",
@@ -80,11 +80,11 @@ my %errors  = (
 	1072 => "Failed to connect to the database.",
 	1073 => "SQL failed, check your SQL statement; or duplicate entry.",
 	1074 => "Die from db.",
-	1075 => "Records exist in other tables",
+		1075 => "The record already exists",
 	1076 => "Could not get a random ID.",
 	1077 => "Condition not found in update.",
 
-	1080 => "Can't write to cache."
+		1080 => "Missing insupd pars."
 );
 
 for my $code (keys %errors) {
