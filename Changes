@@ -1,0 +1,7 @@
+Revision history for Genelet
+
+1.00 2026-05-14
+  - Add GitHub source-release dependency metadata.
+  - Document SQLite, PostgreSQL, and MySQL database test workflows.
+  - Add Docker services for PostgreSQL and MySQL test databases.
+  - Update database-backed tests to support environment-selected drivers.

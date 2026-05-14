@@ -85,9 +85,9 @@ cpanm DBD::mysql    # MySQL
 
 ## Installation
 
-This repository does not currently include `Makefile.PL`, `cpanfile`, or
-`META.*` package metadata. Use it from a checkout and install the needed CPAN
-modules directly.
+This repository is prepared for GitHub source releases. It includes `cpanfile`
+dependency metadata, but does not currently include `Makefile.PL`, `Build.PL`,
+or `META.*` metadata for CPAN uploads.
 
 1. Clone the repository:
 ```bash
@@ -95,19 +95,12 @@ git clone https://github.com/your-repo/genelet-perl.git
 cd genelet-perl
 ```
 
-2. Install runtime dependencies:
+2. Install runtime and test dependencies from `cpanfile`:
 ```bash
-cpanm CGI CGI::Fast DBI Digest::HMAC_SHA1 JSON LWP::UserAgent \
-  HTTP::Request::Common HTTP::Response MIME::Base64 MIME::Lite \
-  Net::SMTP Net::SSLeay Template URI XML::LibXML
+cpanm --cpanfile cpanfile --installdeps .
 ```
 
-3. Install test dependencies:
-```bash
-cpanm Test::More Test::Class DBD::SQLite
-```
-
-4. Install any optional database drivers you need:
+3. Install any optional database drivers you need:
 ```bash
 cpanm DBD::SQLite   # SQLite
 cpanm DBD::Pg       # PostgreSQL
@@ -1130,7 +1123,7 @@ Many virtual hosting services run PHP under mod_fcgid, so Genelet can achieve si
 
 ## License
 
-MIT License
+GNU Lesser General Public License v2.1 (LGPL-2.1)
 
 ## Contributing
 
