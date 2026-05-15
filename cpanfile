@@ -14,7 +14,6 @@ requires 'Net::SMTP';
 requires 'Net::SSLeay';
 requires 'Template';
 requires 'URI';
-requires 'XML::LibXML';
 
 on 'test' => sub {
   requires 'DBD::SQLite';

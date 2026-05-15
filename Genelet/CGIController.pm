@@ -4,10 +4,9 @@ use strict;
 use URI::Escape;
 use Genelet::CGI;
 use Genelet::Controller;
-use Genelet::X2h;
 
 use vars qw(@ISA);
-@ISA = qw(Genelet::CGI Genelet::X2h Genelet::Controller);
+@ISA = qw(Genelet::CGI Genelet::Controller);
 
 __PACKAGE__->setup_accessors(
   logout => 'logout',
@@ -118,16 +117,13 @@ sub run {
     }
   }
 
-  if ($ENV{REQUEST_METHOD} eq 'POST' and $r->param('POSTDATA') and $ENV{CONTENT_TYPE} =~ /(text|application)\/(json|xml)/i) {
+  if ($ENV{REQUEST_METHOD} eq 'POST' and $r->param('POSTDATA') and ($ENV{CONTENT_TYPE} || '') =~ /(text|application)\/(json|xml)/i) {
     my $hash = {};
     if ($ENV{CONTENT_TYPE} =~ /json/i) {
       my $json = JSON->new->allow_nonref->allow_unknown->allow_blessed->utf8;
       $hash = $json->decode($r->param('POSTDATA'));
     } else {
-      my $p = $self->{STORAGE}->{xmlparser} if $self->{STORAGE};
-      $p ||= XML::LibXML->new();
-      my $doc = $p->parse_string($r->param('POSTDATA'));
-      $hash = $self->x2h($doc) if $doc;
+      return $self->send_status_page(415, "XML request bodies are not supported");
     }
     if (ref($hash) eq 'HASH') {
       while (my ($k, $v) = each %$hash) {

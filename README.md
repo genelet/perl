@@ -55,7 +55,7 @@ the common build tools and headers first:
 ```bash
 sudo apt-get update
 sudo apt-get install -y build-essential cpanminus pkg-config \
-  libxml2-dev libssl-dev zlib1g-dev \
+  libssl-dev zlib1g-dev \
   libsqlite3-dev default-libmysqlclient-dev libpq-dev
 ```
 
@@ -66,7 +66,7 @@ Runtime modules used by the framework:
 ```bash
 cpanm CGI CGI::Fast DBI Digest::HMAC_SHA1 JSON LWP::UserAgent \
   HTTP::Request::Common HTTP::Response MIME::Base64 MIME::Lite \
-  Net::SMTP Net::SSLeay Template URI XML::LibXML
+  Net::SMTP Net::SSLeay Template URI
 ```
 
 Test modules:
